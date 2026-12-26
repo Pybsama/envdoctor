@@ -17,7 +17,7 @@ to abc in .env and run the check again.
 
     APP_NAME             OK
     DEBUG                OK
-    PORT                 expected an integer
+    PORT                 expected a port from 1 to 65535
 
 ## Use in your project
 
