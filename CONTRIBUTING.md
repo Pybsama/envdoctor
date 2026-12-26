@@ -8,6 +8,4 @@ and a regression test. Keep sample secrets out of stdout and stderr.
 
 Starter tasks
 
-- Add a test for quoted multiline values with a comment after the closing quote.
-- Add a test for --env and --example using paths containing spaces.
 - Add a Flask example with one valid and one invalid setup in its README.
