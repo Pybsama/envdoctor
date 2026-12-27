@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import sys
 import tomllib
@@ -127,12 +128,18 @@ def main():
         return 2
 
     results = {key: status(values.get(key), rules.get(key)) for key in template}
-    if args.json:
-        print(json.dumps(results))
-    else:
-        key_width = max(20, max(map(len, template)))
-        for key, result in results.items():
-            print(f"{key:<{key_width}} {result}")
+    try:
+        if args.json:
+            print(json.dumps(results))
+        else:
+            key_width = max(20, max(map(len, template)))
+            for key, result in results.items():
+                print(f"{key:<{key_width}} {result}")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # Python flushes stdout again at shutdown, even if the reader has left.
+        with open(os.devnull, "w") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
     return int(any(result != "OK" for result in results.values()))
 
 
