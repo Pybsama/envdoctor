@@ -32,6 +32,53 @@ class CheckTests(unittest.TestCase):
             self.assertIn(message, output)
             return result.stdout
 
+    def test_example_from_stdin(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "envdoctor.toml").write_text('[types]\nPORT="port"\n')
+            template = b'\xef\xbb\xbfPORT=\r\nLABEL="first\nsecond" # comment\n'
+            for data, code, expected in [
+                ("PORT=8080\nLABEL=dummy\n", 0, {"PORT": "OK", "LABEL": "OK"}),
+                ("PORT=0\n", 1, {"PORT": "expected a port from 1 to 65535", "LABEL": "missing"}),
+            ]:
+                with self.subTest(code=code):
+                    (root / ".env").write_text(data)
+                    result = subprocess.run(
+                        ["envdoctor", "check", "--example", "-", "--json"],
+                        cwd=root, input=template, capture_output=True,
+                    )
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertEqual(result.stderr, b"")
+                    self.assertEqual(json.loads(result.stdout), expected)
+
+    def test_bad_stdin_template_reports_only_the_error(self):
+        for data, message in [
+            (b"", b"No required keys found"),
+            (b"PORT=dummy\nPORT=\n", b"Duplicate key PORT in stdin on line 2"),
+            (b"PORT=dummy\xff", b"expected UTF-8 in stdin"),
+        ]:
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as folder:
+                result = subprocess.run(
+                    ["envdoctor", "check", "--example", "-"],
+                    cwd=folder, input=data, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(message, result.stderr)
+                self.assertNotIn(b"dummy", result.stderr)
+
+    def test_explicit_path_to_a_template_named_dash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "-").write_text("LABEL=\n")
+            (root / ".env").write_text("LABEL=dummy\n")
+            result = subprocess.run(
+                ["envdoctor", "check", "--example", "./-", "--json"],
+                cwd=root, input=b"", capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), {"LABEL": "OK"})
+
     def test_json_reports_only_required_keys_and_statuses(self):
         dummy = "never_print_this_test_value"
         with tempfile.TemporaryDirectory() as folder:

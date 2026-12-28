@@ -43,6 +43,12 @@ with no variable expansion or fallback to the process environment.
 
     envdoctor check --example .env.example --env .env --config envdoctor.toml
 
+Use `--example -` to pipe a UTF-8 template into the check. The environment
+file and type rules are still read from disk. Use `--example ./-` for a file
+named `-`.
+
+    printf 'PORT=\nDEBUG=\n' | envdoctor check --example -
+
 Exit codes for CI are 0 for success, 1 for failed checks and 2 for input
 or configuration errors. Run the command before starting your app.
 
