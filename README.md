@@ -89,4 +89,7 @@ fails from the exit code of `envdoctor check`:
 |-----------|-----------------------------------------------|---------|
 | 0         | Every required key is set and valid           | passes  |
 | 1         | A key is missing, empty or has the wrong type | fails   |
-| 2         | An input or config file is unreadable or invalid | fails |
+| 2         | A usage error occurred, or an input or config file is unreadable or invalid | fails |
+
+An unknown flag or a missing subcommand prints usage and the error to stderr.
+`envdoctor check --help` prints help to stdout and exits 0.
