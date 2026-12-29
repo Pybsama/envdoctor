@@ -17,6 +17,31 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
 
 
+class FastAPIExampleTests(unittest.TestCase):
+    def test_check_validates_example_port(self):
+        example = Path(__file__).resolve().parents[1] / "examples" / "fastapi"
+        template = (example / ".env.example").read_bytes()
+        config = (example / "envdoctor.toml").read_bytes()
+        invalid = "expected a port from 1 to 65535"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".env.example").write_bytes(template)
+            (root / "envdoctor.toml").write_bytes(config)
+            for port, code, status in (
+                (b"8000", 0, "OK"),
+                (b"0", 1, invalid),
+                (b"99999", 1, invalid),
+                (b"abc", 1, invalid),
+            ):
+                with self.subTest(port=port):
+                    (root / ".env").write_bytes(template.replace(b"PORT=8000", b"PORT=" + port))
+                    result = subprocess.run(["envdoctor", "check"], cwd=root,
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    self.assertEqual(result.stdout.splitlines()[-1], f"{'PORT':<20} {status}")
+
+
 class CheckTests(unittest.TestCase):
     def check(self, data, code, message, config='[types]\nPORT="integer"',
               template="PORT=\nTOKEN=\n"):
