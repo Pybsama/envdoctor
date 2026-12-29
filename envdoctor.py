@@ -15,7 +15,15 @@ DEFAULT_CONFIG = Path("envdoctor.toml")
 
 def read_env(path, required_keys=None):
     values = {}
-    with path.open(encoding="utf-8-sig") as stream:
+    if path is None:
+        if sys.stdin is None:
+            raise ValueError("stdin is unavailable")
+        path = "stdin"
+        # Use the same strict UTF-8 decoding as files without closing stdin.
+        stream = open(sys.stdin.fileno(), encoding="utf-8-sig", closefd=False)
+    else:
+        stream = path.open(encoding="utf-8-sig")
+    with stream:
         for item in parse_stream(stream):
             key = item.key
             if key is None and not item.error:
@@ -95,16 +103,18 @@ def main():
                         help="show the EnvDoctor version and exit")
     commands = parser.add_subparsers(required=True)
     check = commands.add_parser("check", help="validate required keys and types")
-    check.add_argument("--example", type=Path, default=Path(".env.example"))
+    check.add_argument("--example", default=".env.example",
+                       help="template path (default: .env.example), or - for stdin")
     check.add_argument("--env", type=Path, default=Path(".env"))
     check.add_argument("--config", type=Path)
     check.add_argument("--json", action="store_true",
                        help="output template keys and statuses as JSON")
     args = parser.parse_args()
     source = "template"
-    source_path = args.example
+    template_path = None if args.example == "-" else Path(args.example)
+    source_path = template_path or "stdin"
     try:
-        template = read_env(args.example)
+        template = read_env(template_path)
         if not template:
             raise ValueError("No required keys found")
         source = "configuration"
