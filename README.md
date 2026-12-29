@@ -52,6 +52,10 @@ named `-`.
 Exit codes for CI are 0 for success, 1 for failed checks and 2 for input
 or configuration errors. Run the command before starting your app.
 
+If a reader such as `head` closes the pipe early, `envdoctor check` stops
+printing quietly and keeps its check result (0 or 1). This also applies
+to `--json`.
+
 ## Use in CI
 
 Run the check before deploy so a missing key fails the build. CI never needs

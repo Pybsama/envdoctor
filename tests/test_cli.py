@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -112,6 +113,25 @@ class CheckTests(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("environment file:", result.stderr)
             self.assertIn(".env", result.stderr)
+
+    def test_closed_report_pipe_keeps_the_check_exit_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for count, code in [(2048, 0), (1, 1)]:
+                keys = "".join(f"KEY_{i}=ok\n" for i in range(count))
+                (root / ".env.example").write_text(keys)
+                (root / ".env").write_text(keys if code == 0 else "")
+                for flags in [[], ["--json"]]:
+                    with self.subTest(count=count, flags=flags):
+                        reader, writer = os.pipe()
+                        os.close(reader)
+                        with os.fdopen(writer, "wb") as output:
+                            result = subprocess.run(
+                                ["envdoctor", "check", *flags], cwd=root,
+                                stdout=output, stderr=subprocess.PIPE, text=True,
+                            )
+                        self.assertEqual(result.returncode, code, result.stderr)
+                        self.assertEqual(result.stderr, "")
 
     def test_valid(self):
         self.check("export PORT=80\nTOKEN='private123 # ok'", 0, "OK")
